@@ -63,7 +63,7 @@
                 <artifactId>javafx-maven-plugin</artifactId>
                 <version>0.0.8</version>
                 <configuration>
-                    <mainClass>SerpAnalyzer</mainClass>
+                    <mainClass>com.serpanalyzer.SerpAnalyzer</mainClass>
                 </configuration>
             </plugin>
         </plugins>

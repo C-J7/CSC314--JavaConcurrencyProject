@@ -1,3 +1,4 @@
+package com.serpanalyzer;
 
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -23,15 +24,21 @@ public class SerpAnalyzer extends Application {
     
     // UI Components
     private final TextArea logArea = new TextArea();
+    private final TextArea resultsArea = new TextArea();
+    private final TextArea narrativeSummary = new TextArea();
+    private final Label summaryLabel = new Label("Summary: No analysis run yet");
     private final XYChart.Series<String, Number> chartData = new XYChart.Series<>();
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private volatile boolean isRunning = false;
+    private volatile int processedPages = 0;
+    private volatile String currentTaskName = "";
+    private volatile boolean isFeatureTask = false;
 
     // --- CONFIGURATION ---
     private static final int THREAD_COUNT = 4;
     private static final String POISON_PILL = "STOP";
     
-    // Hardcoded Stopwords (Replaces external NLP model)
+    //Stopwords (they replace external NLP model)
     private static final Set<String> STOP_WORDS = Set.of(
         "the", "and", "of", "to", "a", "in", "is", "that", "for", "it", "as", "was", "with", "on", 
         "are", "by", "be", "this", "an", "at", "which", "or", "from", "can", "have", "not", "has", 
@@ -53,6 +60,25 @@ public class SerpAnalyzer extends Application {
         barChart.setAnimated(false); // Disable animation for real-time updates
         chartData.setName("Frequency");
         tabs.getTabs().add(new Tab("Visualization", barChart));
+
+        // Results Tab
+        VBox resultsBox = new VBox(10);
+        resultsBox.setStyle("-fx-padding: 10;");
+        summaryLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 14;");
+        
+        // Narrative Summary
+        Label narrativeLabel = new Label("Analysis Summary:");
+        narrativeLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 12;");
+        narrativeSummary.setEditable(false);
+        narrativeSummary.setWrapText(true);
+        narrativeSummary.setPrefHeight(120);
+        narrativeSummary.setStyle("-fx-font-size: 11;");
+        narrativeSummary.setText("No analysis has been performed yet. Click a task button to start.");
+        
+        resultsArea.setEditable(false);
+        resultsArea.setPrefHeight(350);
+        resultsBox.getChildren().addAll(summaryLabel, narrativeLabel, narrativeSummary, new Label("Detailed Results:"), resultsArea);
+        tabs.getTabs().add(new Tab("Results", resultsBox));
 
         // Controls
         VBox controls = new VBox(10);
@@ -80,12 +106,18 @@ public class SerpAnalyzer extends Application {
     private void startAnalysis(String taskName, boolean isFeatureTask) {
         if (isRunning) return;
         isRunning = true;
+        processedPages = 0;
+        currentTaskName = taskName;
+        this.isFeatureTask = isFeatureTask;
         
         // Reset UI and Data
         log("Starting Task: " + taskName);
         chartData.getData().clear();
         frequencyMap.clear();
         urlQueue.clear();
+        resultsArea.clear();
+        summaryLabel.setText("Summary: Analysis in progress...");
+        narrativeSummary.setText("Analyzing " + taskName + " data...");
 
         // 1. Start Producer (Simulated SERP Fetcher)
         executor.submit(() -> produceUrls(taskName));
@@ -144,7 +176,11 @@ public class SerpAnalyzer extends Application {
         try {
             while (isRunning) {
                 String url = urlQueue.take();
-                if (url.equals(POISON_PILL)) break;
+                if (url.equals(POISON_PILL)) {
+                    // Check if all threads finished
+                    checkAndFinalize();
+                    break;
+                }
 
                 log("Consumer: Processing " + url);
                 
@@ -157,12 +193,32 @@ public class SerpAnalyzer extends Application {
                     extractSubHeadings(doc);
                 }
 
+                processedPages++;
                 // Update UI safely
                 updateChart();
+                updateResults();
             }
         } catch (Exception e) {
             log("Error: " + e.getMessage());
         }
+    }
+
+    // --- FINALIZATION ---
+    private synchronized void checkAndFinalize() {
+        // Simple completion check - called by each thread when it finishes
+        executor.submit(() -> {
+            try {
+                Thread.sleep(2000); // Give time for all threads to finish
+                Platform.runLater(() -> {
+                    if (isRunning) {
+                        isRunning = false;
+                        log("\n✓ Analysis Complete!");
+                        updateResults();
+                        updateSummary();
+                    }
+                });
+            } catch (InterruptedException ignored) {}
+        });
     }
 
     // --- ALGORITHM 1: SIMPLE FREQUENCY ANALYSIS (No NLP) ---
@@ -205,6 +261,87 @@ public class SerpAnalyzer extends Application {
             for (Map.Entry<String, Integer> entry : top10) {
                 chartData.getData().add(new XYChart.Data<>(entry.getKey(), entry.getValue()));
             }
+        });
+    }
+
+    private void updateResults() {
+        Platform.runLater(() -> {
+            // Sort all terms by frequency
+            List<Map.Entry<String, Integer>> sortedResults = frequencyMap.entrySet().stream()
+                .sorted((a, b) -> b.getValue().compareTo(a.getValue()))
+                .collect(Collectors.toList());
+
+            StringBuilder sb = new StringBuilder();
+            sb.append(String.format("%-50s %s\n", "Term/Header", "Frequency"));
+            sb.append("-".repeat(70)).append("\n");
+            
+            for (Map.Entry<String, Integer> entry : sortedResults) {
+                sb.append(String.format("%-50s %d\n", entry.getKey(), entry.getValue()));
+            }
+            
+            resultsArea.setText(sb.toString());
+        });
+    }
+
+    private void updateSummary() {
+        Platform.runLater(() -> {
+            int totalTerms = frequencyMap.size();
+            int totalOccurrences = frequencyMap.values().stream().mapToInt(Integer::intValue).sum();
+            
+            List<Map.Entry<String, Integer>> top5 = frequencyMap.entrySet().stream()
+                .sorted((a, b) -> b.getValue().compareTo(a.getValue()))
+                .limit(5)
+                .collect(Collectors.toList());
+            
+            String topTerm = !top5.isEmpty() ? top5.get(0).getKey() : "N/A";
+            
+            // Statistics Summary
+            String summary = String.format(
+                "Summary: Processed %d pages | Found %d unique terms | Total occurrences: %d | Top term: '%s'",
+                processedPages, totalTerms, totalOccurrences, topTerm
+            );
+            summaryLabel.setText(summary);
+            
+            // Generate Narrative Summary
+            StringBuilder narrative = new StringBuilder();
+            
+            if (isFeatureTask) {
+                narrative.append("The analysis focused on extracting distinctive features from crime-related content. ");
+                narrative.append(String.format("After processing %d Wikipedia pages, the system identified %d unique terms ", 
+                    processedPages, totalTerms));
+                narrative.append(String.format("with a total of %d occurrences across all documents. ", totalOccurrences));
+                
+                if (!top5.isEmpty()) {
+                    narrative.append("\n\nThe most prominent terms discovered were: ");
+                    for (int i = 0; i < Math.min(5, top5.size()); i++) {
+                        narrative.append(String.format("'%s' (frequency: %d)", 
+                            top5.get(i).getKey(), top5.get(i).getValue()));
+                        if (i < Math.min(5, top5.size()) - 1) narrative.append(", ");
+                    }
+                    narrative.append(". These terms represent the core vocabulary and key concepts ");
+                    narrative.append("associated with crime reporting systems, highlighting the technical and operational ");
+                    narrative.append("terminology used in law enforcement and public safety domains.");
+                }
+            } else {
+                narrative.append("The analysis examined deep learning literature by extracting section headers and subheadings. ");
+                narrative.append(String.format("The system processed %d academic pages and identified %d unique headers, ", 
+                    processedPages, totalTerms));
+                narrative.append(String.format("appearing %d times in total across all sources. ", totalOccurrences));
+                
+                if (!top5.isEmpty()) {
+                    narrative.append("\n\nThe most frequently occurring headers were: ");
+                    for (int i = 0; i < Math.min(5, top5.size()); i++) {
+                        narrative.append(String.format("'%s' (frequency: %d)", 
+                            top5.get(i).getKey(), top5.get(i).getValue()));
+                        if (i < Math.min(5, top5.size()) - 1) narrative.append(", ");
+                    }
+                    narrative.append(". These headers reveal the organizational structure of deep learning content and ");
+                    narrative.append("indicate the primary topics and subtopics covered in neural network research, ");
+                    narrative.append("including architectures, training methods, and application domains.");
+                }
+            }
+            
+            narrativeSummary.setText(narrative.toString());
         });
     }
 
