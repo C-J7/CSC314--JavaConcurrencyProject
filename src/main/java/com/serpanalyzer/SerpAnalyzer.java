@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 
 public class SerpAnalyzer extends Application {
 
-    // --- SHARED DATA ---
+    // SHARED DATA 
     private final BlockingQueue<String> urlQueue = new LinkedBlockingQueue<>();
     private final ConcurrentHashMap<String, Integer> frequencyMap = new ConcurrentHashMap<>();
     
@@ -34,7 +34,7 @@ public class SerpAnalyzer extends Application {
     private volatile String currentTaskName = "";
     private volatile boolean isFeatureTask = false;
 
-    // --- CONFIGURATION ---
+    // CONFIGURATION
     private static final int THREAD_COUNT = 4;
     private static final String POISON_PILL = "STOP";
     
@@ -102,7 +102,7 @@ public class SerpAnalyzer extends Application {
         stage.show();
     }
 
-    // --- ORCHESTRATION ---
+    //  ANALYSIS 
     private void startAnalysis(String taskName, boolean isFeatureTask) {
         if (isRunning) return;
         isRunning = true;
@@ -133,13 +133,12 @@ public class SerpAnalyzer extends Application {
         log("Stopping analysis...");
     }
 
-    // --- PRODUCER: SIMULATE SEARCH ENGINE ---
-    // Simulates a SERP by providing relevant Wikipedia/Academic URLs.
-    // Real scraping requires API keys or gets blocked by CAPTCHAs.
+    //  PRODUCER: SIMULATE SEARCH ENGINE 
+    // We Simulate a SERP by providing relevant Wikipedia/Academic URLs.
     private void produceUrls(String topic) {
         try {
             log("Producer: Fetching results for " + topic + "...");
-            Thread.sleep(1000); // Simulate network latency
+            Thread.sleep(1000); // Simulate latency
 
             List<String> links = new ArrayList<>();
             if (topic.equals("Crime")) {
@@ -160,7 +159,7 @@ public class SerpAnalyzer extends Application {
                 if (!isRunning) break;
                 urlQueue.put(link);
                 log("Producer: Found " + link);
-                Thread.sleep(500); // Stagger them slightly
+                Thread.sleep(500); // slight delay between URL discoveries
             }
 
             // Signal end of queue
@@ -171,7 +170,7 @@ public class SerpAnalyzer extends Application {
         }
     }
 
-    // --- CONSUMER: PROCESS PAGES ---
+    // CONSUMER: PROCESS PAGES 
     private void consumeUrls(boolean isFeatureExtraction) {
         try {
             while (isRunning) {
@@ -203,7 +202,7 @@ public class SerpAnalyzer extends Application {
         }
     }
 
-    // --- FINALIZATION ---
+    // FINALIZATION 
     private synchronized void checkAndFinalize() {
         // Simple completion check - called by each thread when it finishes
         executor.submit(() -> {
@@ -221,7 +220,7 @@ public class SerpAnalyzer extends Application {
         });
     }
 
-    // --- ALGORITHM 1: SIMPLE FREQUENCY ANALYSIS (No NLP) ---
+    // ALGORITHM 1: DISTINCTIVE FEATURE EXTRACTION 
     private void extractDistinctiveFeatures(String text) {
         // 1. Remove non-alphabetic chars
         String clean = text.replaceAll("[^a-zA-Z\\s]", "").toLowerCase();
@@ -237,7 +236,7 @@ public class SerpAnalyzer extends Application {
         }
     }
 
-    // --- ALGORITHM 2: HEADER EXTRACTION ---
+    // ALGORITHM 2: HEADER EXTRACTION 
     private void extractSubHeadings(Document doc) {
         Elements headers = doc.select("h1, h2, h3");
         for (Element h : headers) {
@@ -248,7 +247,7 @@ public class SerpAnalyzer extends Application {
         }
     }
 
-    // --- UI HELPERS ---
+    // UI HELPERS 
     private void updateChart() {
         Platform.runLater(() -> {
             // Sort by Top 10 frequent terms
