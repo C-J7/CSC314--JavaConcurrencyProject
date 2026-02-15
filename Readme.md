@@ -1,17 +1,16 @@
 # SerpAnalyzer - Comprehensive Code Explanation
 
 ## Overview
-SerpAnalyzer is a JavaFX desktop application that demonstrates advanced Java concurrency patterns to analyze web content from Wikipedia. It extracts and counts distinctive features from crime-related articles or headers from deep learning articles, displaying results through visualization, detailed tables, and AI-generated narrative summaries.
+SerpAnalyzer is a JavaFX desktop application that demonstrates advanced Java concurrency patterns to analyze web content from Wikipedia. It extracts and counts distinctive features from crime-related articles or headers from deep learning articles, displaying results through visualization, detailed tables, and narrative summaries of the search engine results.
 
----
+
 
 ## Package Declaration
 ```java
 package com.serpanalyzer;
 ```
-**Concept**: Organizes the class into a namespace to avoid naming conflicts and follow Java's package naming conventions (reverse domain notation).
+**Concept**: Organizes the class into a namespace to avoid naming conflicts and follow Java's package naming conventions (reverse domain notation)
 
----
 
 ## Imports Breakdown
 
@@ -174,8 +173,8 @@ private final XYChart.Series<String, Number> chartData = new XYChart.Series<>();
 
 **Purpose of each:**
 - **`logArea`**: Real-time log of what the worker threads are doing
-- **`resultsArea`**: Detailed table of all terms and frequencies
-- **`narrativeSummary`**: AI-generated paragraph explaining results
+- **`resultsArea`**: Detailed table of all features and their frequencies
+- **`narrativeSummary`**: AI-generated paragraph summarising the results
 - **`summaryLabel`**: Quick statistics line (pages processed, unique terms, etc.)
 - **`chartData`**: Data series for the bar chart visualization
 
